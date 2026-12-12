@@ -1,4 +1,5 @@
 import os
+import asyncio
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import (
     Application,
@@ -11,9 +12,9 @@ from telegram.ext import (
 
 # Безпечне отримання налаштувань із сервера
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
-WEBAPP_URL = os.environ.get("WEBAPP_URL")  # Посилання на твій каталог з GitHub Pages
-RENDER_URL = os.environ.get("RENDER_EXTERNAL_URL")  # Render підставить сам
-PORT = int(os.environ.get("PORT", 8443))
+WEBAPP_URL = os.environ.get("WEBAPP_URL")
+RENDER_URL = os.environ.get("RENDER_EXTERNAL_URL")
+PORT = int(os.environ.get("PORT", 10000))
 
 QUESTIONS = [
     "Який тип масажу мені підходить?",
@@ -114,10 +115,14 @@ async def button(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         )
     elif query.data.isdigit():
         num = int(query.data)
-        await query.edit_message_text(text=f"{QUESTIONS[num - 1]}\n\n{ANSWERS[num - 1]}")
+        if 1 <= num <= len(ANSWERS):
+            await query.edit_message_text(text=f"{QUESTIONS[num - 1]}\n\n{ANSWERS[num - 1]}")
 
 
 async def handle_message(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    if not update.message or not update.message.text:
+        return
+
     text = update.message.text.strip()
     if text.isdigit():
         num = int(text)
@@ -144,6 +149,10 @@ async def handle_message(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
 def main() -> None:
     if not BOT_TOKEN:
         raise ValueError("Не задано BOT_TOKEN у змінних оточення!")
+
+    # Створюємо цикл подій для сумісності з Python 3.14 на Render
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
 
     application = Application.builder().token(BOT_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
